@@ -1,147 +1,195 @@
 # NIL-NO
 
-**NIL-NO** is a Neural Operator for Non-Independent Local Manifold Domains. It is designed for stress-field prediction when local structural domains are embedded in a larger coupled system, the local boundary conditions are implicit, and both geometry and load conditions may shift between training and deployment.
+<p align="center">
+  <b>Manifold-Aligned Neural Operator for Dual Extrapolation of Stress Fields in Non-Independent Local Manifold Domains</b>
+</p>
 
-The method targets a common aerospace structural design scenario: engineers need fast, high-fidelity local stress predictions for components such as wing and fuselage regions, but conventional finite-element simulation is too expensive to repeat for every geometry-load configuration during inverse optimization or safety screening.
+<p align="center">
+  <a href="https://github.com/jaixlu/NIL-NO"><img alt="GitHub Repo" src="https://img.shields.io/badge/GitHub-NIL--NO-181717?logo=github"></a>
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.x-blue?logo=python">
+  <img alt="PyTorch" src="https://img.shields.io/badge/Framework-PyTorch-ee4c2c?logo=pytorch">
+  <img alt="Task" src="https://img.shields.io/badge/Task-Stress%20Field%20Prediction-6f42c1">
+  <img alt="Domain" src="https://img.shields.io/badge/Domain-NILMD%20Aerospace-0f766e">
+  <a href="./LICENSE"><img alt="License" src="https://img.shields.io/badge/License-See%20LICENSE-lightgrey"></a>
+</p>
+
+<p align="center">
+  <a href="#overview">Overview</a> |
+  <a href="#visual-teaser">Visual Teaser</a> |
+  <a href="#highlights">Highlights</a> |
+  <a href="#method">Method</a> |
+  <a href="#evaluation-protocols">Evaluation</a> |
+  <a href="#repository-status">Repository Status</a> |
+  <a href="#citation">Citation</a>
+</p>
+
+## Overview
+
+**NIL-NO** is a neural-operator framework for stress-field prediction in **Non-Independent Local Manifold Domains (NILMDs)**. It is designed for local structural regions whose physical response is coupled with a larger surrounding system, where the true local boundary conditions are implicit and only low-dimensional resultant loads may be available.
+
+The central goal is to support fast, high-fidelity local stress prediction under **dual extrapolation**:
+
+- extrapolation across **geometric domains**;
+- extrapolation across **PDE/load parameters**.
+
+This setting is common in aerospace structural design. Engineers often need repeated stress-field evaluation for local wing or fuselage regions during inverse design, structural screening, and high-risk load analysis. Direct finite-element simulation is accurate but expensive, while standard neural operators are not naturally designed for implicit-boundary, geometry-load-coupled local manifolds.
+
+## Visual Teaser
+
+<p align="center">
+  <img src="docs/figures/nil-no-workflow.jpg" alt="NIL-NO complete technical workflow" width="96%">
+</p>
+
+<p align="center">
+  <i>NIL-NO aligns heterogeneous local manifolds into a canonical spectral space, reconstructs pseudo-physical load fields from resultant loads, and learns a knowledge-augmented operator for stress-field prediction.</i>
+</p>
 
 ## What Is a NILMD?
 
-A **Non-Independent Local Manifold Domain (NILMD)** is a local engineering domain whose physical response depends on the surrounding system. Unlike an independent benchmark PDE domain, a NILMD usually has:
+A **Non-Independent Local Manifold Domain** is a local engineering region whose boundary behavior is governed by the larger structure around it. Unlike clean standalone PDE benchmarks, NILMDs exhibit:
 
-- irregular non-Euclidean geometry and nonuniform discretization;
-- implicit boundary effects caused by the larger structure;
-- low-dimensional resultant force and moment inputs rather than full boundary fields;
-- strong coupling between geometry, load, and stress concentration patterns.
+| Property | Consequence for neural operators |
+| --- | --- |
+| Irregular local manifold geometry | Fixed-grid or sensor-based operators become mesh-sensitive. |
+| Implicit external boundary effects | The local PDE boundary is not directly observed as a field. |
+| Resultant force/moment inputs | Sparse scalar descriptors must drive dense stress fields. |
+| Geometry-load coupling | Models can overfit geometry-specific stress patterns. |
+| Dual OOD requirement | Deployment may change both geometry and load regime. |
 
-These properties make standard neural operators difficult to apply directly. DeepONet can struggle with implicit boundaries and mesh sensitivity, Geo-FNO can lose high-frequency geometric detail through latent-grid deformation, and NORM can suffer from basis inconsistency and limited geometry-load disentanglement.
+NIL-NO addresses this by combining canonical manifold alignment, physics-constrained load reconstruction, and knowledge-augmented spectral operator learning.
 
-## Method Overview
+## Highlights
 
-NIL-NO couples manifold alignment, mechanics-guided load reconstruction, and knowledge-augmented operator learning.
+- **Canonical manifold alignment**  
+  Projects heterogeneous local manifolds into a shared spectral representation using LBO bases, probe functions, HKS descriptors, and functional maps.
+
+- **Saint-Venant-inspired load reconstruction**  
+  Converts sparse resultant force/moment descriptors into structured pseudo-physical load fields under mechanics-guided constraints.
+
+- **Knowledge-augmented neural operator**  
+  Uses a dynamic physical knowledge repository to retrieve geometry-load priors and modulate spectral evolution.
+
+- **Dual extrapolation ability**  
+  Designed for the difficult setting where both target geometry and load conditions differ from training.
+
+- **Engineering-oriented evaluation**  
+  Evaluates not only global field error but also maximum-stress error, hotspot localization, and stress-pattern similarity.
+
+## Method
+
+NIL-NO contains three stages.
 
 ### Stage A: Canonical Manifold Alignment
 
-Heterogeneous local manifolds are projected into a shared canonical representation. This stage uses:
+<p align="center">
+  <img src="docs/figures/nil-no-canonical-alignment.jpg" alt="Canonical manifold alignment" width="92%">
+</p>
 
-- mass-corrected discrete Laplace-Beltrami operator spectra;
-- probe functions and Heat Kernel Signatures;
-- functional maps and singular value decomposition;
-- canonical projection for consistent cross-geometry spectral coordinates.
-
-This reduces spectral mismatch across local domains and provides a geometry-consistent representation for operator learning.
+Stage A constructs a shared canonical representation for different local manifolds. It uses mass-corrected discrete Laplace-Beltrami spectra, probe functions, Heat Kernel Signatures, functional maps, and SVD/PCA-style canonical space construction. This step mitigates spectral mismatch and makes the downstream operator less sensitive to geometry-specific discretization.
 
 ### Stage B: Physics-Constrained Load Reconstruction
 
-NILMD inputs are often sparse resultant loads, such as force and moment descriptors, rather than continuous load fields. NIL-NO introduces a Saint-Venant-inspired reconstruction mechanism that:
+<p align="center">
+  <img src="docs/figures/nil-no-load-reconstruction.jpg" alt="Saint-Venant-inspired load reconstruction" width="92%">
+</p>
 
-- decomposes macroscopic load patterns;
-- constructs a pseudo-physical load field on the local manifold;
-- applies minimum-potential-energy and equilibrium projection constraints;
-- provides a spatial inductive bias for otherwise ill-posed local load representation.
+Stage B bridges the gap between low-dimensional resultant loads and high-dimensional stress responses. Inspired by Saint-Venant's principle, it decomposes macroscopic load patterns and reconstructs pseudo-physical load fields using minimum-potential-energy and equilibrium-projection constraints.
 
-### Stage C: Knowledge-Augmented Disentangled Backbone
+### Stage C: Knowledge-Augmented Backbone Operator
 
-The backbone operator learns geometry-load response patterns in the canonical space. It uses:
+<p align="center">
+  <img src="docs/figures/nil-no-backbone.jpg" alt="Knowledge-augmented NIL-NO backbone" width="92%">
+</p>
 
-- a dynamic physical knowledge repository as retrieval memory;
-- feature-modulated spectral evolution;
-- disentangled geometry and load representations;
-- physics-guided decoding back to nodal stress fields.
+Stage C learns stress-field reconstruction in the canonical space. A dynamic physics knowledge graph acts as retrieval memory, supplying prior physical context for unseen geometries and load regimes. Geometry and load fingerprints are encoded, fused, and decoded into nodal stress-field predictions.
 
-This design is intended to improve stress reconstruction when both geometry and load conditions move outside the training distribution.
-
-## Suitable Use Cases
+## Application Scenarios
 
 NIL-NO is suitable for:
 
-- local stress-field prediction in aerospace structures;
-- non-independent local regions whose boundary conditions are implicit;
-- sparse resultant-load inputs instead of full boundary/load fields;
-- few-shot transfer to unseen local geometries;
-- zero-shot or out-of-distribution load extrapolation;
-- dual extrapolation where both geometry and PDE/load parameters change;
-- engineering screening where hotspot location, maximum stress, and stress pattern consistency matter.
+- aerospace local stress-field prediction;
+- wing/fuselage local manifold domains embedded in a larger structure;
+- implicit-boundary local regions where only resultant loads are available;
+- few-shot adaptation to unseen local geometries;
+- zero-shot or out-of-distribution high-risk load extrapolation;
+- dual geometry-load extrapolation;
+- engineering screening based on maximum stress and hotspot localization.
 
-## Less Suitable Use Cases
+NIL-NO is less suitable for simple fixed-grid PDE benchmarks, scalar-only prediction tasks, or deployment regimes that are far outside the structural families and load ranges represented during training.
 
-NIL-NO may be unnecessary or less effective when:
+## Evaluation Protocols
 
-- the domain is a simple independent PDE benchmark with explicit boundary fields;
-- all geometries are fixed and well sampled;
-- the task only needs low-dimensional scalar prediction instead of full-field stress reconstruction;
-- the deployment regime is far outside the structural families and load ranges represented in training data;
-- the preprocessing stages for canonical geometry and pseudo-load construction cannot be run.
+The manuscript evaluates NIL-NO under increasingly difficult settings:
 
-## Evaluated Scenarios
+| Protocol | Purpose |
+| --- | --- |
+| Fixed-geometry fitting | Tests section-specific stress reconstruction under in-distribution loads. |
+| Zero-shot load extrapolation | Evaluates high-risk unseen load cases without target-load labels. |
+| K-shot cross-geometry adaptation | Tests few-shot transfer to unseen local manifolds under LOFO splits. |
+| Dual geometry-load extrapolation | Tests simultaneous unseen geometry and OOD loading regimes. |
+| External fuselage validation | Evaluates cross-category engineering applicability on more complex local domains. |
 
-The manuscript evaluates NIL-NO on multiple NILMD stress-prediction settings:
+Baselines include **DeepONet**, **Geo-FNO**, and **NORM** adapted to the NILMD stress-prediction protocol.
 
-- **Fixed-geometry fitting and zero-shot load extrapolation**
-  - Tests whether the model can fit in-distribution loads and extrapolate to high-risk unseen loads.
+### Metrics
 
-- **K-shot cross-geometry generalization**
-  - Uses leave-one-fold-out evaluation on wing local manifold domains.
-  - Tests few-shot transfer to unseen geometries with limited support samples.
+NIL-NO is evaluated with metrics that matter for engineering stress analysis:
 
-- **Dual geometry-load extrapolation**
-  - Evaluates the harder setting where both target geometry and load regime differ from training.
+- **Rel L2** for global full-field discrepancy;
+- **Max Stress Relative Error** for peak magnitude reliability;
+- **Peak Location Error** for hotspot localization;
+- **Cosine Similarity** for stress-pattern consistency.
 
-- **External engineering validation**
-  - Extends validation to fuselage NILMD regions with a larger and more complex geometry set.
-
-Compared baselines include DeepONet, Geo-FNO, and NORM. The reported metrics include relative L2 error, maximum-stress relative error, peak-location error, and cosine similarity of the stress field.
-
-## Expected Inputs and Outputs
+## Expected Data
 
 A typical NIL-NO dataset contains:
 
-- nodal coordinates or mesh/point-cloud representation of each local manifold;
-- local connectivity or geometric neighborhood information;
+- nodal coordinates or point-cloud/mesh representation of each NILMD;
+- local geometric neighborhood or connectivity information;
 - resultant force and moment descriptors;
 - finite-element reference stress fields, usually von Mises stress;
-- train, support, query, and test splits for fixed-domain, LOFO, K-shot, or dual-extrapolation evaluation.
-
-The model outputs nodal stress-field predictions and supports evaluation of full-field accuracy, stress concentration magnitude, hotspot localization, and stress-pattern consistency.
+- train/support/query/test splits for fixed-domain, LOFO, K-shot, and dual-extrapolation protocols.
 
 ## Repository Status
 
-This repository currently contains the project license and is prepared for the NIL-NO code and dataset release. The README is written as the project-level entry point so that readers can understand the method, intended use cases, expected data format, evaluation protocols, and citation information before the full experiment code is organized.
+This repository currently contains the project license, README, and manuscript figures. It is prepared as the public entry point for the NIL-NO code and dataset release.
 
-When code is added, recommended top-level folders are:
+Recommended future layout:
 
 ```text
-data/                  processed NILMD geometry, load, and stress-field data
-stage_a_alignment/     canonical manifold alignment and geometry preprocessing
-stage_b_load/          Saint-Venant-inspired load reconstruction
-stage_c_operator/      NIL-NO backbone training and inference
-baselines/             DeepONet, Geo-FNO, and NORM adaptations
-experiments/           fixed-domain, K-shot, LOFO, and dual-extrapolation configs
-results/               metrics, logs, figures, and trained checkpoints
+NIL-NO/
+├── data/                  # processed NILMD geometry, load, and stress-field data
+├── stage_a_alignment/     # canonical manifold alignment and geometry preprocessing
+├── stage_b_load/          # Saint-Venant-inspired load reconstruction
+├── stage_c_operator/      # NIL-NO backbone training and inference
+├── baselines/             # DeepONet, Geo-FNO, and NORM adaptations
+├── experiments/           # fixed-domain, K-shot, LOFO, and dual-extrapolation configs
+├── results/               # metrics, logs, figures, and trained checkpoints
+├── docs/figures/          # README figures extracted from the manuscript
+├── LICENSE
+└── README.md
 ```
 
 ## Typical Workflow
 
-1. Prepare local manifold geometries and finite-element stress labels.
-2. Build load descriptors from resultant force and moment information.
-3. Run canonical geometry preprocessing for manifold alignment.
-4. Construct pseudo-physical load fields with the mechanics-guided load reconstruction module.
-5. Train the NIL-NO backbone under the selected fixed-domain, K-shot, or LOFO protocol.
-6. Evaluate stress-field reconstruction and hotspot behavior on ID, OOD, cross-geometry, or dual-extrapolation test cases.
+When the code is released, a complete workflow will follow this logic:
 
-Exact script names and configuration files may change as the repository is organized. Please inspect the repository files for the current experiment entry points.
+1. Prepare local manifold geometries and FEM stress labels.
+2. Build force/moment load descriptors for each load case.
+3. Run Stage A canonical manifold alignment.
+4. Run Stage B pseudo-physical load reconstruction.
+5. Train the Stage C NIL-NO backbone.
+6. Evaluate ID, OOD, cross-geometry, and dual-extrapolation stress predictions.
+7. Analyze maximum-stress behavior and hotspot localization for engineering screening.
 
-## Reproducibility Notes
+## Roadmap
 
-The manuscript implementation was evaluated on an NVIDIA RTX 4060 Ti 16 GB GPU. The compared methods were trained and evaluated under consistent source-target splits, support-query protocols, and metrics. Reported experiments use repeated runs and include baseline adaptations for the NILMD stress-prediction setting.
-
-The manuscript also reports computational profiling. NIL-NO is more involved than lightweight fixed-domain baselines because of manifold alignment and physics-guided load encoding, but repeated inference remains at the order of 1e-2 seconds per loading case in the tested NILMD-scale setting.
-
-## Practical Notes
-
-- Stage A and Stage B preprocessing can be cached for repeated loading queries.
-- The model is intended for engineering surrogate modeling and design-space exploration, not for replacing verified finite-element analysis in final certification.
-- The current formulation requires known local geometry and representative finite-element labels for training or few-shot adaptation.
-- Future work may integrate the preprocessing stages into a more unified end-to-end training pipeline.
+- [x] Add project-level README with method overview and manuscript figures.
+- [x] Add visual explanation of the three-stage NIL-NO framework.
+- [ ] Release processed NILMD datasets.
+- [ ] Release Stage A/B/C implementation.
+- [ ] Release baseline adaptations and experiment configs.
+- [ ] Release pretrained checkpoints and reproducibility scripts.
 
 ## Citation
 
@@ -162,3 +210,4 @@ For questions about the method or dataset, please contact the corresponding auth
 
 - Yi Wan: wanyi@sdu.edu.cn
 - Xichang Liang: liangxichang@sdu.edu.cn
+
