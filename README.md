@@ -19,7 +19,7 @@
   <a href="#highlights">Highlights</a> |
   <a href="#method">Method</a> |
   <a href="#evaluation-protocols">Evaluation</a> |
-  <a href="#repository-status">Repository Status</a> |
+  <a href="#repository-layout">Repository</a> |
   <a href="#citation">Citation</a>
 </p>
 
@@ -150,21 +150,23 @@ A typical NIL-NO dataset contains:
 - finite-element reference stress fields, usually von Mises stress;
 - train/support/query/test splits for fixed-domain, LOFO, K-shot, and dual-extrapolation protocols.
 
-## Repository Status
+## Repository Layout
 
-This repository currently contains the project license, README, and manuscript figures. It is prepared as the public entry point for the NIL-NO code and dataset release.
-
-Recommended future layout:
+The repository contains NIL-NO implementation code, baseline adaptations, preprocessing utilities, data-transfer scripts, and manuscript figures used in this README.
 
 ```text
 NIL-NO/
-├── data/                  # processed NILMD geometry, load, and stress-field data
-├── stage_a_alignment/     # canonical manifold alignment and geometry preprocessing
-├── stage_b_load/          # Saint-Venant-inspired load reconstruction
-├── stage_c_operator/      # NIL-NO backbone training and inference
-├── baselines/             # DeepONet, Geo-FNO, and NORM adaptations
-├── experiments/           # fixed-domain, K-shot, LOFO, and dual-extrapolation configs
-├── results/               # metrics, logs, figures, and trained checkpoints
+├── src/                   # NIL-NO core implementation
+│   ├── geometry/          # Stage A canonical manifold alignment
+│   ├── physics/           # Stage B Saint-Venant-inspired load reconstruction
+│   ├── model/             # Stage C neural operator backbone and decoder
+│   ├── train/             # dataset, losses, and training utilities
+│   ├── exp_1/             # fixed-domain fitting and load extrapolation
+│   ├── exp_2/             # K-shot cross-geometry adaptation
+│   └── exp_3/             # dual geometry-load extrapolation
+├── base_line/             # DeepONet, FNO, NORM, and Geo-FNO baselines
+├── data/                  # raw geometry/stress preprocessing files
+├── data_transfer/         # data conversion and AQWA-related utilities
 ├── docs/figures/          # README figures extracted from the manuscript
 ├── LICENSE
 └── README.md
@@ -172,23 +174,23 @@ NIL-NO/
 
 ## Typical Workflow
 
-When the code is released, a complete workflow will follow this logic:
+The code is organized around the three-stage NIL-NO pipeline:
 
 1. Prepare local manifold geometries and FEM stress labels.
 2. Build force/moment load descriptors for each load case.
-3. Run Stage A canonical manifold alignment.
-4. Run Stage B pseudo-physical load reconstruction.
-5. Train the Stage C NIL-NO backbone.
-6. Evaluate ID, OOD, cross-geometry, and dual-extrapolation stress predictions.
-7. Analyze maximum-stress behavior and hotspot localization for engineering screening.
+3. Run Stage A canonical manifold alignment with scripts under `src/geometry/`.
+4. Run Stage B pseudo-physical load reconstruction with scripts under `src/physics/`.
+5. Train the Stage C NIL-NO backbone with scripts under `src/train/` and the experiment folders.
+6. Evaluate ID, OOD, cross-geometry, and dual-extrapolation stress predictions under `src/exp_1/`, `src/exp_2/`, and `src/exp_3/`.
+7. Compare against adapted baselines under `base_line/`.
 
 ## Roadmap
 
 - [x] Add project-level README with method overview and manuscript figures.
 - [x] Add visual explanation of the three-stage NIL-NO framework.
-- [ ] Release processed NILMD datasets.
-- [ ] Release Stage A/B/C implementation.
-- [ ] Release baseline adaptations and experiment configs.
+- [x] Release Stage A/B/C implementation.
+- [x] Release baseline adaptations and experiment scripts.
+- [ ] Add a unified environment file.
 - [ ] Release pretrained checkpoints and reproducibility scripts.
 
 ## Citation
@@ -210,4 +212,3 @@ For questions about the method or dataset, please contact the corresponding auth
 
 - Yi Wan: wanyi@sdu.edu.cn
 - Xichang Liang: liangxichang@sdu.edu.cn
-
